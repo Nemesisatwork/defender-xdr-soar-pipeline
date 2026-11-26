@@ -1,0 +1,93 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "teamsGroupId": {
+      "type": "string",
+      "defaultValue": "<TEAMS_GROUP_ID>"
+    },
+    "teamsChannelId": {
+      "type": "string",
+      "defaultValue": "<TEAMS_CHANNEL_ID>"
+    }
+  },
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Http",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "incidentId": { "type": "string" },
+            "teamsMessageId": { "type": "string" },
+            "analysisMarkdown": { "type": "string" }
+          },
+          "required": [
+            "incidentId",
+            "analysisMarkdown"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Has_Existing_Teams_Thread": {
+      "type": "If",
+      "expression": {
+        "not": {
+          "equals": [
+            "@coalesce(triggerBody()?['teamsMessageId'], '')",
+            ""
+          ]
+        }
+      },
+      "actions": {
+        "Reply_To_Existing_Teams_Thread": {
+          "type": "ApiConnection",
+          "inputs": {
+            "host": {
+              "connection": {
+                "name": "@parameters('$connections')['teams']['connectionId']"
+              }
+            },
+            "method": "post",
+            "path": "/v1.0/teams/@{parameters('teamsGroupId')}/channels/@{parameters('teamsChannelId')}/messages/@{triggerBody()?['teamsMessageId']}/replies",
+            "body": {
+              "body": {
+                "contentType": "html",
+                "content": "@{triggerBody()?['analysisMarkdown']}"
+              }
+            }
+          },
+          "runAfter": {}
+        }
+      },
+      "else": {
+        "actions": {
+          "Create_New_Teams_Thread": {
+            "type": "ApiConnection",
+            "inputs": {
+              "host": {
+                "connection": {
+                  "name": "@parameters('$connections')['teams']['connectionId']"
+                }
+              },
+              "method": "post",
+              "path": "/v1.0/teams/@{parameters('teamsGroupId')}/channels/@{parameters('teamsChannelId')}/messages",
+              "body": {
+                "body": {
+                  "contentType": "html",
+                  "content": "Incident @{triggerBody()?['incidentId']}: @{triggerBody()?['analysisMarkdown']}"
+                }
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {}
+    }
+  },
+  "outputs": {}
+}

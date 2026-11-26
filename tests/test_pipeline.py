@@ -1,8 +1,9 @@
-"""Unit tests for the Defender XDR SOAR card builder and repository validation."""
+"""Unit tests for the Defender XDR SOAR card builder, CEF simulator, and validation."""
 
 from __future__ import annotations
 
 import json
+import random
 import sys
 import unittest
 from pathlib import Path
@@ -11,8 +12,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from cef_generator import build_cef_event, send_cef_events
 from teams_card_builder import build_teams_card, should_route_incident
-from validate_pipeline import validate_json_files, validate_kql_files, validate_sanitization
+from validate_pipeline import validate_bicep_files, validate_json_files, validate_kql_files, validate_sanitization
 
 
 class TestDefenderXdrSoarPipeline(unittest.TestCase):
@@ -53,9 +55,18 @@ class TestDefenderXdrSoarPipeline(unittest.TestCase):
         devices_fact = next(f["value"] for f in facts if f["title"] == "Affected Devices")
         self.assertIn("(+2 more)", devices_fact)
 
+    def test_cef_generator_dry_run(self) -> None:
+        line = build_cef_event(scenario="ips", rng=random.Random(42))
+        self.assertIn("CEF:0|Check Point|VPN-1 & FireWall-1|", line)
+        self.assertIn("act=", line)
+
+        batch = send_cef_events(dest="127.0.0.1", port=514, count=3, eps=0, scenario="all", dry_run=True)
+        self.assertEqual(len(batch), 3)
+
     def test_repository_validators(self) -> None:
         self.assertEqual(validate_json_files(), [])
         self.assertEqual(validate_kql_files(), [])
+        self.assertEqual(validate_bicep_files(), [])
         self.assertEqual(validate_sanitization(), [])
 
 

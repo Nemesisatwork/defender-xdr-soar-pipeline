@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "virusTotalApiKey": {
+      "type": "securestring"
+    }
+  },
+  "triggers": {
+    "Microsoft_Sentinel_alert": {
+      "type": "ApiConnectionWebhook",
+      "inputs": {
+        "host": {
+          "connection": {
+            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+          }
+        },
+        "path": "/subscribe"
+      }
+    }
+  },
+  "actions": {
+    "Extract_IP_Entities": {
+      "type": "ApiConnection",
+      "inputs": {
+        "host": {
+          "connection": {
+            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+          }
+        },
+        "method": "post",
+        "path": "/Entities/Ip",
+        "body": "@triggerBody()?['Entities']"
+      },
+      "runAfter": {}
+    },
+    "For_Each_IP_Entity": {
+      "type": "Foreach",
+      "foreach": "@body('Extract_IP_Entities')?['IPs']",
+      "actions": {
+        "Query_VirusTotal_IP": {
+          "type": "Http",
+          "inputs": {
+            "method": "GET",
+            "uri": "https://www.virustotal.com/api/v3/ip_addresses/@{items('For_Each_IP_Entity')?['Address']}",
+            "headers": {
+              "x-apikey": "@parameters('virusTotalApiKey')"
+            }
+          },
+          "runAfter": {}
+        },
+        "Add_Enrichment_Comment_To_Incident": {
+          "type": "ApiConnection",
+          "inputs": {
+            "host": {
+              "connection": {
+                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+              }
+            },
+            "method": "post",
+            "path": "/Incidents/Comment",
+            "body": {
+              "incidentArmId": "@triggerBody()?['WorkspaceSubscriptionId']",
+              "message": "VirusTotal IP Report (@{items('For_Each_IP_Entity')?['Address']}): Malicious=@{body('Query_VirusTotal_IP')?['data']?['attributes']?['last_analysis_stats']?['malicious']}"
+            }
+          },
+          "runAfter": {
+            "Query_VirusTotal_IP": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Extract_IP_Entities": [
+          "Succeeded"
+        ]
+      }
+    }
+  },
+  "outputs": {}
+}
