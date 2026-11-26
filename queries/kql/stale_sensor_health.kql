@@ -1,0 +1,22 @@
+// Tunable parameters
+let ReportWindow = 14d;
+let StaleThresholdDays = 3;
+let IgnoredOSPlatforms = dynamic(["Unknown"]);
+
+// Identify onboarded endpoints with stale telemetry heartbeats
+DeviceInfo
+| where Timestamp >= ago(ReportWindow)
+| where OnboardingStatus == "Onboarded"
+| where not(OSPlatform in (IgnoredOSPlatforms))
+| summarize LastSeen = max(Timestamp), LatestIP = arg_max(Timestamp, PublicIP) by DeviceId, DeviceName, OSPlatform, SensorHealthState
+| extend DaysSinceSeen = datetime_diff("day", now(), LastSeen)
+| where DaysSinceSeen >= StaleThresholdDays or SensorHealthState != "Active"
+| project
+    DeviceName,
+    DeviceId,
+    OSPlatform,
+    SensorHealthState,
+    LastSeen,
+    DaysSinceSeen,
+    LatestIP
+| order by DaysSinceSeen desc, DeviceName asc

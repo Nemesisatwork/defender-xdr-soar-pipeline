@@ -1,0 +1,45 @@
+// Tunable parameters
+let Lookback = 24h;
+let TargetSeverity = dynamic(["High", "Medium"]);
+let MaxRows = 100;
+let ExcludedTitlePrefixes = dynamic(["[Test]", "[Lab-Noise]"]);
+
+// Core detection & entity enrichment
+let BaseAlerts =
+    AlertInfo
+    | where Timestamp >= ago(Lookback)
+    | where Severity in (TargetSeverity)
+    | where not(Title has_any (ExcludedTitlePrefixes))
+    | project
+        AlertId,
+        AlertTime = Timestamp,
+        Title,
+        Severity,
+        Category,
+        AttackTechniques,
+        ServiceSource;
+let EvidenceSummary =
+    AlertEvidence
+    | where Timestamp >= ago(Lookback)
+    | summarize
+        Devices = make_set(DeviceName, 10),
+        Accounts = make_set(AccountName, 10),
+        RemoteIPs = make_set(RemoteIP, 10),
+        FileHashes = make_set(SHA256, 10)
+        by AlertId;
+BaseAlerts
+| join kind=leftouter EvidenceSummary on AlertId
+| project
+    AlertTime,
+    AlertId,
+    Title,
+    Severity,
+    Category,
+    AttackTechniques,
+    ServiceSource,
+    Devices,
+    Accounts,
+    RemoteIPs,
+    FileHashes
+| order by AlertTime desc
+| take MaxRows

@@ -1,0 +1,157 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "minimumSeverityList": {
+      "type": "array",
+      "defaultValue": [
+        "High",
+        "Medium"
+      ]
+    },
+    "defenderPortalBaseUrl": {
+      "type": "string",
+      "defaultValue": "https://security.microsoft.com/incidents"
+    },
+    "teamsWebhookUrl": {
+      "type": "securestring"
+    },
+    "enrichmentApiBaseUrl": {
+      "type": "string",
+      "defaultValue": "https://graph.microsoft.com/v1.0/security/incidents"
+    }
+  },
+  "triggers": {
+    "When_Defender_Incident_Triggered": {
+      "type": "Request",
+      "kind": "Http",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "incidentId": { "type": "string" },
+            "title": { "type": "string" },
+            "severity": { "type": "string" },
+            "classification": { "type": "string" },
+            "mitreTechniques": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "entities": { "type": "object" }
+          },
+          "required": [
+            "incidentId",
+            "title",
+            "severity"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Check_Severity_Threshold": {
+      "type": "If",
+      "expression": {
+        "contains": [
+          "@parameters('minimumSeverityList')",
+          "@triggerBody()?['severity']"
+        ]
+      },
+      "actions": {
+        "Fetch_Incident_Enrichment": {
+          "type": "Http",
+          "inputs": {
+            "method": "GET",
+            "uri": "@{parameters('enrichmentApiBaseUrl')}/@{triggerBody()?['incidentId']}?$expand=alerts",
+            "authentication": {
+              "type": "ManagedServiceIdentity",
+              "audience": "https://graph.microsoft.com"
+            }
+          },
+          "runAfter": {}
+        },
+        "Build_Teams_Adaptive_Card": {
+          "type": "Compose",
+          "inputs": {
+            "type": "message",
+            "attachments": [
+              {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "type": "AdaptiveCard",
+                  "version": "1.4",
+                  "body": [
+                    {
+                      "type": "TextBlock",
+                      "size": "Medium",
+                      "weight": "Bolder",
+                      "text": "[@{triggerBody()?['severity']}] Incident @{triggerBody()?['incidentId']}: @{triggerBody()?['title']}"
+                    },
+                    {
+                      "type": "FactSet",
+                      "facts": [
+                        {
+                          "title": "Incident ID",
+                          "value": "@{triggerBody()?['incidentId']}"
+                        },
+                        {
+                          "title": "Severity",
+                          "value": "@{triggerBody()?['severity']}"
+                        },
+                        {
+                          "title": "Alert Count",
+                          "value": "@{length(coalesce(body('Fetch_Incident_Enrichment')?['alerts'], json('[]')))}"
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "Action.OpenUrl",
+                      "title": "Open in Defender XDR",
+                      "url": "@{parameters('defenderPortalBaseUrl')}/@{triggerBody()?['incidentId']}"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "runAfter": {
+            "Fetch_Incident_Enrichment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Post_Enriched_Alert_To_Teams": {
+          "type": "Http",
+          "inputs": {
+            "method": "POST",
+            "uri": "@parameters('teamsWebhookUrl')",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "@outputs('Build_Teams_Adaptive_Card')"
+          },
+          "runAfter": {
+            "Build_Teams_Adaptive_Card": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Terminate_Below_Threshold": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Succeeded"
+            }
+          }
+        }
+      },
+      "runAfter": {}
+    }
+  },
+  "outputs": {}
+}

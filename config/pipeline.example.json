@@ -1,0 +1,23 @@
+{
+  "tenant": {
+    "tenantId": "<TENANT_GUID>",
+    "workspaceName": "secops-sentinel-prod",
+    "defenderPortalUrl": "https://security.microsoft.com"
+  },
+  "enrichment": {
+    "lookbackHours": 24,
+    "maxEvidenceEntities": 10,
+    "includeProcessTree": true,
+    "includeIdentityLogons": true
+  },
+  "routing": {
+    "minimumSeverity": "Medium",
+    "severitySlaMinutes": {
+      "High": 15,
+      "Medium": 60,
+      "Low": 240,
+      "Informational": 1440
+    },
+    "teamsWebhookUrl": "https://example.webhook.office.com/webhookb2/<SANITIZED>"
+  }
+}

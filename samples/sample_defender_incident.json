@@ -1,0 +1,26 @@
+{
+  "incidentId": "INC-2026-0419",
+  "title": "Suspicious Encoded PowerShell Execution Followed by Outbound Connection",
+  "severity": "High",
+  "createdTimeUtc": "2026-11-26T01:15:00Z",
+  "mitreTechniques": [
+    "T1059.001",
+    "T1027",
+    "T1071.001"
+  ],
+  "entities": {
+    "devices": [
+      "wks-fin-042.lab.local"
+    ],
+    "accounts": [
+      "svc_reporting_ro"
+    ],
+    "remoteIPs": [
+      "198.51.100.74"
+    ]
+  },
+  "enrichment": {
+    "priorAlerts24h": 2,
+    "summary": "Parent process winword.exe spawned powershell.exe with -EncodedCommand; outbound TLS observed to uncategorized external IP."
+  }
+}
