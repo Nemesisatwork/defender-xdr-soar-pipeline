@@ -39,26 +39,13 @@ def validate_kql_files() -> list[str]:
     return errors
 
 
-def validate_bicep_files() -> list[str]:
-    """Verify Bicep files exist and parameterize workspaceName."""
-    errors: list[str] = []
-    bicep_files = sorted((ROOT / "bicep").glob("*.bicep"))
-    if not bicep_files:
-        errors.append("Missing Bicep analytics rule templates in bicep/")
-    for path in bicep_files:
-        text = path.read_text(encoding="utf-8")
-        if "param workspaceName string" not in text:
-            errors.append(f"Missing workspaceName parameter in {path.relative_to(ROOT)}")
-    return errors
-
-
 def validate_sanitization() -> list[str]:
     """Ensure no live secrets, GUIDs, personal emails, or webhook tokens are committed."""
     errors: list[str] = []
     for path in sorted(ROOT.rglob("*")):
         if not path.is_file() or ".venv" in path.parts or "__pycache__" in path.parts or ".git" in path.parts:
             continue
-        if path.suffix not in {".json", ".kql", ".py", ".ps1", ".md", ".yml", ".yaml", ".bicep"}:
+        if path.suffix not in {".json", ".kql", ".py", ".ps1", ".md", ".yml", ".yaml"}:
             continue
         if path == Path(__file__).resolve():
             continue
@@ -70,7 +57,7 @@ def validate_sanitization() -> list[str]:
 
 
 def main() -> int:
-    errors = validate_json_files() + validate_kql_files() + validate_bicep_files() + validate_sanitization()
+    errors = validate_json_files() + validate_kql_files() + validate_sanitization()
     if errors:
         for err in errors:
             print(f"ERROR: {err}")

@@ -1,6 +1,8 @@
 # Microsoft Defender XDR + Sentinel Unified SecOps & SOAR Pipeline
 
-Sanitized reference implementation for deploying unified Microsoft Defender XDR + Microsoft Sentinel security operations: endpoint/identity onboarding verification, hybrid Azure Arc + AMA CEF ingestion, Bicep detection-as-code, and 6-playbook Azure Logic Apps SOAR automation.
+Sanitized reference implementation for deploying unified Microsoft Defender XDR + Microsoft Sentinel security operations: endpoint/identity onboarding verification, hybrid Azure Arc + AMA CEF ingestion, KQL alert enrichment/health checks, and 6-playbook Azure Logic Apps SOAR automation.
+
+*(Detection and hypothesis-driven hunting queries are maintained separately in [kql-threat-hunting](https://github.com/Nemesisatwork/kql-threat-hunting).)*
 
 ---
 
@@ -11,7 +13,7 @@ flowchart LR
     A["Endpoints & Identity (MDE / MDI / Entra ID)"] --> B["Microsoft Defender XDR"]
     C["Hybrid Linux Forwarder (Azure Arc + AMA + Rsyslog)"] --> D["Microsoft Sentinel (CommonSecurityLog)"]
     B <--> D
-    D --> E["Bicep Analytics Rules"]
+    D --> E["Alerts & Correlated Incidents"]
     E --> F["Alert-Triggered Enrichment (VirusTotal IP / File / Domain)"]
     E --> G["Incident-Triggered Notifications (Teams Card / Email)"]
     G --> H["HTTP Teams Thread Reply Orchestrator"]
@@ -23,10 +25,7 @@ flowchart LR
 
 ```text
 .
-├── .github/workflows/ci.yml                         # Automated schema, Bicep, sanitization, and unit tests
-├── bicep/
-│   ├── README.md                                    # Detection-as-code validation and deployment guide
-│   └── deploy-analytics-rules.bicep                 # Scheduled Sentinel analytics rule Bicep template
+├── .github/workflows/ci.yml                         # Automated schema, KQL, sanitization, and unit tests
 ├── config/pipeline.example.json                     # Tunable tenant, lookback, and SLA routing thresholds
 ├── hybrid_cef/README.md                             # Azure Arc + AMA + Rsyslog CEF pipeline guide
 ├── logic_apps/
@@ -41,7 +40,7 @@ flowchart LR
 │   ├── alert_enrichment.kql                         # Modular KQL alert + entity enrichment query
 │   └── stale_sensor_health.kql                      # Proactive onboarded endpoint heartbeat audit
 ├── samples/sample_defender_incident.json            # Synthetic Defender XDR incident fixture
-├── scripts/validate_pipeline.py                     # Local & CI schema/Bicep/sanitization validator
+├── scripts/validate_pipeline.py                     # Local & CI schema/KQL/sanitization validator
 ├── src/
 │   ├── cef_generator.py                             # Synthetic Check Point CEF simulator (--dry-run / UDP)
 │   └── teams_card_builder.py                        # Teams Adaptive Card v1.4 builder and severity router
@@ -64,7 +63,7 @@ flowchart LR
    ```bash
    python src/teams_card_builder.py samples/sample_defender_incident.json
    ```
-4. **Run validation (JSON, KQL, Bicep, secret/GUID sanitization) and unit tests:**
+4. **Run validation (JSON, KQL, secret/GUID sanitization) and unit tests:**
    ```bash
    python scripts/validate_pipeline.py
    python -m unittest discover -s tests -v

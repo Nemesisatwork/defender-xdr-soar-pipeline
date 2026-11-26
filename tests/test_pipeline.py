@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from cef_generator import build_cef_event, send_cef_events
 from teams_card_builder import build_teams_card, should_route_incident
-from validate_pipeline import validate_bicep_files, validate_json_files, validate_kql_files, validate_sanitization
+from validate_pipeline import validate_json_files, validate_kql_files, validate_sanitization
 
 
 class TestDefenderXdrSoarPipeline(unittest.TestCase):
@@ -66,7 +66,6 @@ class TestDefenderXdrSoarPipeline(unittest.TestCase):
     def test_repository_validators(self) -> None:
         self.assertEqual(validate_json_files(), [])
         self.assertEqual(validate_kql_files(), [])
-        self.assertEqual(validate_bicep_files(), [])
         self.assertEqual(validate_sanitization(), [])
 
 
