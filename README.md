@@ -68,3 +68,9 @@ flowchart LR
    python scripts/validate_pipeline.py
    python -m unittest discover -s tests -v
    ```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
