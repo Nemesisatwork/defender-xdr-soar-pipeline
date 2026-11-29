@@ -45,11 +45,15 @@ $onboarding = Get-OnboardingFlag -RegPath $OnboardingRegPath -ValueName $Onboard
 
 $mpStatus = $null
 if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
-    $mp = Get-MpComputerStatus
-    $mpStatus = @{
-        AMServiceEnabled         = $mp.AMServiceEnabled
-        RealTimeProtectionEnabled = $mp.RealTimeProtectionEnabled
-        AntivirusSignatureVersion = $mp.AntivirusSignatureVersion
+    try {
+        $mp = Get-MpComputerStatus
+        $mpStatus = @{
+            AMServiceEnabled         = $mp.AMServiceEnabled
+            RealTimeProtectionEnabled = $mp.RealTimeProtectionEnabled
+            AntivirusSignatureVersion = $mp.AntivirusSignatureVersion
+        }
+    } catch {
+        $mpStatus = $null
     }
 }
 
@@ -69,3 +73,4 @@ if ($OutputPath -ne "") {
     $json | Out-File -FilePath $OutputPath -Encoding utf8
 }
 Write-Output $json
+exit ([int](-not $isReady))

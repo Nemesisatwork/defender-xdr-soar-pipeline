@@ -2,6 +2,10 @@
   "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
   "contentVersion": "1.0.0.0",
   "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
     "teamsGroupId": {
       "type": "string",
       "defaultValue": "<TEAMS_GROUP_ID>"
@@ -52,15 +56,30 @@
               }
             },
             "method": "post",
-            "path": "/v1.0/teams/@{parameters('teamsGroupId')}/channels/@{parameters('teamsChannelId')}/messages/@{triggerBody()?['teamsMessageId']}/replies",
+            "path": "/v1.0/teams/@{parameters('teamsGroupId')}/channels/@{parameters('teamsChannelId')}/messages/@{encodeUriComponent(triggerBody()?['teamsMessageId'])}/replies",
             "body": {
               "body": {
                 "contentType": "html",
-                "content": "@{triggerBody()?['analysisMarkdown']}"
+                "content": "@{replace(replace(replace(triggerBody()?['analysisMarkdown'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')}"
               }
             }
           },
           "runAfter": {}
+        },
+        "Return_Existing_Thread_Id": {
+          "type": "Response",
+          "kind": "Http",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "teamsMessageId": "@triggerBody()?['teamsMessageId']"
+            }
+          },
+          "runAfter": {
+            "Reply_To_Existing_Teams_Thread": [
+              "Succeeded"
+            ]
+          }
         }
       },
       "else": {
@@ -78,11 +97,26 @@
               "body": {
                 "body": {
                   "contentType": "html",
-                  "content": "Incident @{triggerBody()?['incidentId']}: @{triggerBody()?['analysisMarkdown']}"
+                  "content": "Incident @{replace(replace(replace(triggerBody()?['incidentId'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')}: @{replace(replace(replace(triggerBody()?['analysisMarkdown'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')}"
                 }
               }
             },
             "runAfter": {}
+          },
+          "Return_Teams_Message_Id": {
+            "type": "Response",
+            "kind": "Http",
+            "inputs": {
+              "statusCode": 200,
+              "body": {
+                "teamsMessageId": "@body('Create_New_Teams_Thread')?['id']"
+              }
+            },
+            "runAfter": {
+              "Create_New_Teams_Thread": [
+                "Succeeded"
+              ]
+            }
           }
         }
       },

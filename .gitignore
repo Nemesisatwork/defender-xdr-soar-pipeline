@@ -3,6 +3,5 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 *.local.json
-config/pipeline.json
 .env
 *.log

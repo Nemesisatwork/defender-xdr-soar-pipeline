@@ -22,10 +22,10 @@ let EvidenceSummary =
     AlertEvidence
     | where Timestamp >= ago(Lookback)
     | summarize
-        Devices = make_set(DeviceName, 10),
-        Accounts = make_set(AccountName, 10),
-        RemoteIPs = make_set(RemoteIP, 10),
-        FileHashes = make_set(SHA256, 10)
+        Devices = make_set_if(DeviceName, isnotempty(DeviceName), 10),
+        Accounts = make_set_if(AccountName, isnotempty(AccountName), 10),
+        RemoteIPs = make_set_if(RemoteIP, isnotempty(RemoteIP), 10),
+        FileHashes = make_set_if(SHA256, isnotempty(SHA256), 10)
         by AlertId;
 BaseAlerts
 | join kind=leftouter EvidenceSummary on AlertId

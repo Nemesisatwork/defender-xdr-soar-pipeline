@@ -1,8 +1,10 @@
 # Microsoft Defender XDR + Sentinel Unified SecOps & SOAR Pipeline
 
-Sanitized reference implementation for deploying unified Microsoft Defender XDR + Microsoft Sentinel security operations: endpoint/identity onboarding verification, hybrid Azure Arc + AMA CEF ingestion, KQL alert enrichment/health checks, and 6-playbook Azure Logic Apps SOAR automation.
+[![CI](https://github.com/Nemesisatwork/defender-xdr-soar-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/Nemesisatwork/defender-xdr-soar-pipeline/actions/workflows/ci.yml)
 
-*(Detection and hypothesis-driven hunting queries are maintained separately in [kql-threat-hunting](https://github.com/Nemesisatwork/kql-threat-hunting).)*
+Sanitized reference implementation for deploying unified Microsoft Defender XDR + Microsoft Sentinel security operations: endpoint/identity onboarding verification, hybrid Azure Arc + AMA CEF ingestion, KQL alert enrichment/health checks, and a 6-playbook Azure Logic Apps SOAR design (3 exported workflow definitions included).
+
+*(Detection and hypothesis-driven hunting queries are maintained separately in [threat-hunting](https://github.com/Nemesisatwork/threat-hunting/tree/main/kql).)*
 
 ---
 
@@ -26,10 +28,10 @@ flowchart LR
 ```text
 .
 ├── .github/workflows/ci.yml                         # Automated schema, KQL, sanitization, and unit tests
-├── config/pipeline.example.json                     # Tunable tenant, lookback, and SLA routing thresholds
+├── deploy/README.md                                 # Logic App deployment: create, connect, secrets, caller IPs
 ├── hybrid_cef/README.md                             # Azure Arc + AMA + Rsyslog CEF pipeline guide
 ├── logic_apps/
-│   ├── README.md                                    # 6-playbook SOAR architecture (alert, incident, HTTP)
+│   ├── README.md                                    # 6-playbook SOAR design (3 exported definitions below)
 │   ├── teams_alert_enrichment_workflow.json         # Incident-triggered Adaptive Card workflow
 │   ├── teams_thread_reply_workflow.json             # HTTP-triggered Teams thread reply orchestrator
 │   └── vt_ip_enrichment_workflow.json               # Alert-triggered VirusTotal IP enrichment workflow
@@ -44,8 +46,22 @@ flowchart LR
 ├── src/
 │   ├── cef_generator.py                             # Synthetic Check Point CEF simulator (--dry-run / UDP)
 │   └── teams_card_builder.py                        # Teams Adaptive Card v1.4 builder and severity router
-└── tests/test_pipeline.py                           # Unit tests for routing, card rendering, CEF, and checks
+└── tests/
+    ├── test_audit_fixes.py                          # Regression tests for playbook, KQL, and validator fixes
+    └── test_pipeline.py                             # Unit tests for routing, card rendering, CEF, and checks
 ```
+
+---
+
+## Prerequisites
+
+- Python 3.12+ (standard library only, no `pip install` needed) and PowerShell 5.1+ (for onboarding checks).
+- Microsoft Defender XDR and a Microsoft Sentinel workspace (E5 or equivalent licensing; Azure Arc + AMA for the hybrid CEF path).
+- Azure Logic Apps access plus a Teams webhook/connection and a VirusTotal API key to deploy the playbooks.
+
+## Secrets Handling
+
+Never commit real values. `teamsWebhookUrl` and `virusTotalApiKey` are `securestring` Logic App parameters: supply them at deployment from Azure Key Vault or the Logic App connection. CI fails on leaked secrets or GUIDs.
 
 ---
 
