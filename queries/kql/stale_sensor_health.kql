@@ -1,22 +1,23 @@
 // Tunable parameters
-let ReportWindow = 14d;
+// Advanced hunting keeps 30 days; run in Sentinel (Log Analytics) for longer windows.
+let ReportWindow = 30d;
 let StaleThresholdDays = 3;
 let IgnoredOSPlatforms = dynamic(["Unknown"]);
 
 // Identify onboarded endpoints with stale telemetry heartbeats
 DeviceInfo
 | where Timestamp >= ago(ReportWindow)
+| summarize arg_max(Timestamp, *) by DeviceId
 | where OnboardingStatus == "Onboarded"
 | where not(OSPlatform in (IgnoredOSPlatforms))
-| summarize LastSeen = max(Timestamp), LatestIP = arg_max(Timestamp, PublicIP) by DeviceId, DeviceName, OSPlatform, SensorHealthState
-| extend DaysSinceSeen = datetime_diff("day", now(), LastSeen)
+| extend DaysSinceSeen = datetime_diff("day", now(), Timestamp)
 | where DaysSinceSeen >= StaleThresholdDays or SensorHealthState != "Active"
 | project
     DeviceName,
     DeviceId,
     OSPlatform,
     SensorHealthState,
-    LastSeen,
+    LastSeen = Timestamp,
     DaysSinceSeen,
-    LatestIP
+    LatestIP = PublicIP
 | order by DaysSinceSeen desc, DeviceName asc

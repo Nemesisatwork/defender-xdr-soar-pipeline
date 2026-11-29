@@ -12,12 +12,25 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from validate_pipeline import (
+    validate_json_files,
+    validate_kql_files,
+    validate_sanitization,
+)
+
 from cef_generator import build_cef_event, send_cef_events
 from teams_card_builder import build_teams_card, should_route_incident
-from validate_pipeline import validate_json_files, validate_kql_files, validate_sanitization
 
 
 class TestDefenderXdrSoarPipeline(unittest.TestCase):
+    def test_kql_structure(self) -> None:
+        # shortcut: structural check only, real query output needs a Sentinel workspace
+        for path in (ROOT / "queries" / "kql").glob("*.kql"):
+            text = path.read_text(encoding="utf-8")
+            for a, b in ("()", "[]"):
+                self.assertEqual(text.count(a), text.count(b), f"Unbalanced {a}{b} in {path.name}")
+            self.assertRegex(text, r"\|\s*(project|summarize)", f"No output stage in {path.name}")
+
     def test_severity_routing_thresholds(self) -> None:
         self.assertTrue(should_route_incident("High", "Medium"))
         self.assertTrue(should_route_incident("Medium", "Medium"))

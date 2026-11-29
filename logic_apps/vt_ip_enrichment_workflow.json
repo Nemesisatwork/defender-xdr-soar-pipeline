@@ -2,6 +2,10 @@
   "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
   "contentVersion": "1.0.0.0",
   "parameters": {
+    "$connections": {
+      "type": "Object",
+      "defaultValue": {}
+    },
     "virusTotalApiKey": {
       "type": "securestring"
     }
@@ -34,9 +38,34 @@
       },
       "runAfter": {}
     },
+    "Alert_-_Get_incident": {
+      "type": "ApiConnection",
+      "inputs": {
+        "host": {
+          "connection": {
+            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+          }
+        },
+        "method": "get",
+        "path": "/Incidents/subscriptions/@{encodeURIComponent(triggerBody()?['WorkspaceSubscriptionId'])}/resourceGroups/@{encodeURIComponent(triggerBody()?['WorkspaceResourceGroup'])}/workspaces/@{encodeURIComponent(triggerBody()?['WorkspaceId'])}/alerts/@{encodeURIComponent(triggerBody()?['SystemAlertId'])}"
+      },
+      "runAfter": {}
+    },
+    "Filter_Public_IPs": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Extract_IP_Entities')?['IPs']",
+        "where": "@not(or(startsWith(coalesce(item()?['Address'], ''),'10.'), startsWith(coalesce(item()?['Address'], ''),'192.168.'), startsWith(coalesce(item()?['Address'], ''),'127.'), startsWith(coalesce(item()?['Address'], ''),'169.254.'), and(startsWith(coalesce(item()?['Address'], ''),'172.'), greaterOrEquals(int(split(concat(coalesce(item()?['Address'], ''), '.0.0'), '.')[1]),16), lessOrEquals(int(split(concat(coalesce(item()?['Address'], ''), '.0.0'), '.')[1]),31))))"
+      },
+      "runAfter": {
+        "Extract_IP_Entities": [
+          "Succeeded"
+        ]
+      }
+    },
     "For_Each_IP_Entity": {
       "type": "Foreach",
-      "foreach": "@body('Extract_IP_Entities')?['IPs']",
+      "foreach": "@body('Filter_Public_IPs')",
       "actions": {
         "Query_VirusTotal_IP": {
           "type": "Http",
@@ -45,9 +74,21 @@
             "uri": "https://www.virustotal.com/api/v3/ip_addresses/@{items('For_Each_IP_Entity')?['Address']}",
             "headers": {
               "x-apikey": "@parameters('virusTotalApiKey')"
+            },
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT15S"
             }
           },
-          "runAfter": {}
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
         },
         "Add_Enrichment_Comment_To_Incident": {
           "type": "ApiConnection",
@@ -60,7 +101,7 @@
             "method": "post",
             "path": "/Incidents/Comment",
             "body": {
-              "incidentArmId": "@triggerBody()?['WorkspaceSubscriptionId']",
+              "incidentArmId": "@body('Alert_-_Get_incident')?['id']",
               "message": "VirusTotal IP Report (@{items('For_Each_IP_Entity')?['Address']}): Malicious=@{body('Query_VirusTotal_IP')?['data']?['attributes']?['last_analysis_stats']?['malicious']}"
             }
           },
@@ -72,9 +113,17 @@
         }
       },
       "runAfter": {
-        "Extract_IP_Entities": [
+        "Filter_Public_IPs": [
+          "Succeeded"
+        ],
+        "Alert_-_Get_incident": [
           "Succeeded"
         ]
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "repetitions": 1
+        }
       }
     }
   },

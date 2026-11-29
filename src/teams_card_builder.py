@@ -1,4 +1,7 @@
-"""Build sanitized Microsoft Teams Adaptive Cards from Defender XDR incidents."""
+"""Build sanitized Microsoft Teams Adaptive Cards from Defender XDR incidents.
+
+Local preview only: the deployed card is defined in logic_apps/teams_alert_enrichment_workflow.json.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +9,7 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 SEVERITY_COLORS: dict[str, str] = {
     "High": "Attention",
@@ -98,7 +102,7 @@ def build_teams_card(
             }
         )
 
-    portal_url = f"{portal_base_url.rstrip('/')}/{incident_id}"
+    portal_url = f"{portal_base_url.rstrip('/')}/{quote(incident_id, safe='')}"
 
     return {
         "type": "message",

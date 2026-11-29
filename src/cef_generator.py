@@ -6,7 +6,7 @@ import argparse
 import random
 import socket
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 SCENARIOS: dict[str, list[dict[str, str]]] = {
     "ips": [
@@ -67,7 +67,7 @@ def build_cef_event(scenario: str = "all", rng: random.Random | None = None) -> 
     src = rand.choice(SAMPLE_SRC_IPS)
     dst = rand.choice(SAMPLE_DST_IPS)
     spt = rand.randint(49152, 65000)
-    ts = datetime.now(timezone.utc).strftime("%b %d %H:%M:%S")
+    ts = datetime.now(UTC).strftime("%b %d %H:%M:%S")
 
     return (
         f"<166>{ts} fw-poc-gateway CEF:0|Check Point|VPN-1 & FireWall-1|R81.20|"
